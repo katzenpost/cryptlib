@@ -104,6 +104,44 @@ Classical NIKEs, two independent implementations of the same exchange:
 
 * BACAP: Blinded Cryptographic Capability. It's like having a private distributed hash table. Useful for building messaging systems.
 
+* KDR: the KEM double ratchet (hpqc's `protocols::kdr`), the Signal double ratchet with each Diffie-Hellman step replaced by a KEM encapsulation. Functional correctness, and healing, forward secrecy and authentication as game-based reductions over VCVio. See below.
+
+
+## the KEM double ratchet (KDR)
+
+`Cryptlib/Protocols/KDR/` models hpqc's KDR v1 (`docs/kdr.md`) over a `Suite`: any cryptlib
+`KEM` and `AEAD`, and the KDFs with typed keys. `Suite.v1` instantiates it with cryptlib's
+HKDF-BLAKE2b-512, keyed BLAKE2b-256 and AES-256-GCM-SIV. Not modelled: header encryption,
+persistence, the `max_skipped_total` and `max_skipped_age` evictions, `u32` counter exhaustion,
+and the wire parser. Nothing here is checked against hpqc's test vectors.
+
+**Functional correctness** (`Reachable.decrypt_ok`). Two honest parties send and deliver messages
+in any interleaving and order; every undelivered message decrypts to its plaintext, provided it is
+within the receiver's `max_skip` window (`SkipOK`) and any KEM ratchet step it starts draws good
+randomness (`GoodKeys`: `RATCHET_KEYS` succeeds, its encapsulation state is `Reliable`, which is
+always so for a perfectly correct KEM, and the new key's chain name is new). Dependent types carry
+the KEM part: a key pair is an `OwnKey`, carrying the KEM's proof that its private key opens
+encapsulations to its public key, and a session's latest ratchet step is a `Step` that can only be
+built with the proof that the receiver opens it. Both parties' agreement on every KEM secret, and
+so on every root and chain key, is composed from those proofs. The out-of-order bookkeeping is not
+free: it is an invariant (`Session.Inv`) proved for each operation and extended to every run by
+induction.
+
+**Security.** These do not follow from the types. Each is an explicit game-based reduction, with
+VCVio's games and advantages, to the assumptions in `Games.lean`: the KEM's IND-CPA security, the
+`RATCHET_KEYS` hedge as a PRF keyed by its randomness, `KDF_RK` as a dual PRF, `KDF_CK` as a PRG,
+and the AEAD's one-time ciphertext integrity. Each bound is a sum of the advantages of named
+reductions.
+
+| theorem | statement | bound |
+|---|---|---|
+| `PCSAdversary.pcs_advantage_le` | healing: a passive adversary that compromised (or chose) both parties' state cannot tell the root and chain keys of the second ratchet step after the compromise from uniform | 4 hedge-PRF + KEM IND-CPA + `KDF_RK`-PRF (keyed by the KEM secret) |
+| `FSAdversary.fs_advantage_le` | forward secrecy: message `n`'s key, against a later compromise that reveals the root key after its step, the chain's earlier message keys and the chain key after `n` | 2 `KDF_RK`-PRF (keyed by the root key) + 2(`n` + 1) `KDF_CK`-PRG |
+| `AuthAdversary.auth_le'` | authentication after healing: forging a message that opens under the healed chain's first message key | the healing bound + 1 `KDF_CK`-PRG + AEAD integrity |
+
+Not covered: an adversary active while the session heals (which would need the KEM's IND-CCA
+security), several sessions, and the KEM's decryption failures (`Reliable`).
+
 
 ## building this software
 
