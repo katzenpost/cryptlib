@@ -84,6 +84,14 @@ import Cryptlib.Protocols.Sphinx.WrapResistance
 import Cryptlib.Protocols.Sphinx.NIKESphinxTheorems
 import Cryptlib.Protocols.Sphinx.KEMSphinxTheorems
 import Cryptlib.Protocols.Sphinx.Schemes
+import Cryptlib.Protocols.KDR.Ratchet
+import Cryptlib.Protocols.KDR.Session
+import Cryptlib.Protocols.KDR.Correctness
+import Cryptlib.Protocols.KDR.Games
+import Cryptlib.Protocols.KDR.Healing
+import Cryptlib.Protocols.KDR.ForwardSecrecy
+import Cryptlib.Protocols.KDR.Authentication
+import Cryptlib.Protocols.KDR.V1
 import Cryptlib.Protocols.GroupComm
 import Cryptlib.Protocols.GroupComm.GroupChatKatzenqt1.AckCodec
 import Cryptlib.Protocols.GroupComm.GroupChatKatzenqt1.Roster
